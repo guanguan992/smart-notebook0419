@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>智能记事本</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI','Noto Sans SC',sans-serif;background:#f5f0e8;color:#1a1a2e;min-height:100vh}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px 90px}
+h1{font-size:20px;font-weight:700;padding:16px 0 12px;text-align:center}
+.nav{display:flex;gap:8px;padding:10px 0 16px;border-bottom:1px solid rgba(0,0,0,.08);margin-bottom:16px;max-width:640px;margin-left:auto;margin-right:auto}
+.nav button,.bottom-nav button{flex:1;padding:8px;background:#fff;border:1px solid #e0e0e0;border-radius:10px;font-size:13px;cursor:pointer;transition:all .2s;color:#666}
+.nav button.active,.bottom-nav button.active{background:#1a1a2e;color:#fff;border-color:#1a1a2e}
+.nav button:hover:not(.active),.bottom-nav button:hover{opacity:.8}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.tags{display:flex;gap:8px;margin-bottom:12px}
+.tag-btn{flex:1;padding:8px 4px;border-radius:10px;border:2px solid #e8e0d0;background:#fff;font-size:12px;cursor:pointer;transition:all .2s;text-align:center;color:#666}
+.tag-btn.active{color:#fff;font-weight:600}
+.tag-idea.active{background:#b85a2c;border-color:#b85a2c}
+.tag-note.active{background:#2a7f7f;border-color:#2a7f7f}
+.tag-memo.active{background:#c84b31;border-color:#c84b31}
+textarea{width:100%;min-height:120px;padding:12px;border-radius:12px;border:1.5px solid #e0e0e0;font-size:14px;resize:none;outline:none;line-height:1.6;transition:border-color .2s;font-family:inherit}
+textarea:focus{border-color:#b85a2c}
+.voice-row{display:flex;align-items:center;gap:10px;margin:10px 0}
+#voiceBtn{background:#fff;border:2px solid #b85a2c;color:#b85a2c;padding:8px 18px;border-radius:50px;font-size:13px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px;font-weight:500}
+#voiceBtn.recording{background:#e53e3e;color:#fff;border-color:#e53e3e;animation:pulse .8s infinite}
+#voiceBtn:hover{background:#b85a2c;color:#fff}
+#voiceBtn.recording:hover{background:#c62828}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
+#recStatus{font-size:12px;color:#999;min-width:120px}
+.submit-btn{width:100%;padding:14px;background:#1a1a2e;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;margin-top:10px;transition:opacity .2s}
+.submit-btn:hover{opacity:.85}.submit-btn:active{transform:scale(.98)}
+.submit-btn:disabled{opacity:.5;cursor:not-allowed}
+#result{font-size:13px;padding:10px 14px;border-radius:10px;margin-top:10px;display:none}
+#result.success{background:#e8f5e9;color:#2e7d32}
+#result.error{background:#ffebee;color:#c62828}
+#result.info{background:#fff3e0;color:#e65100}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.note{border-left:4px solid #b85a2c;padding:12px 14px;background:#fff;border-radius:0 12px 12px 0;margin-bottom:10px;cursor:pointer;transition:all .2s}
+.note:hover{transform:translateX(3px);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.note.idea{border-left-color:#b85a2c}.note.note{border-left-color:#2a7f7f}.note.memo{border-left-color:#c84b31}
+.note.done{opacity:.55}
+.note-head{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.note-title{font-weight:600;font-size:14px;flex:1}
+.note-imp,.note-done{background:#e53e3e;color:#fff;font-size:10px;padding:1px 6px;border-radius:50px}
+.note-done{background:#4caf50}
+.note-summary{font-size:13px;color:#666;line-height:1.5;margin-bottom:6px}
+.note-meta{font-size:11px;color:#aaa}
+.filter-row{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.filter-btn{padding:5px 12px;background:#fff;border:1px solid #e0e0e0;border-radius:50px;font-size:12px;cursor:pointer;transition:all .2s;color:#666}
+.filter-btn.active{background:#1a1a2e;color:#fff;border-color:#1a1a2e}
+.filter-btn:hover:not(.active){border-color:#1a1a2e}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat-card{background:#fff;border-radius:14px;padding:16px;text-align:center;border:1px solid rgba(0,0,0,.05)}
+.stat-n{font-size:28px;font-weight:700;color:#1a1a2e}
+.stat-label{font-size:11px;color:#999;margin-top:4px}
+.stat-total{grid-column:1/-1;background:linear-gradient(135deg,#1a1a2e,#3a3a5e);color:#fff}
+.stat-total .stat-label{color:#ccc}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:16px}
+.modal.show{display:flex}
+.modal-content{background:#fff;border-radius:20px;padding:24px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.modal-title{font-size:16px;font-weight:700}
+.modal-close{background:none;border:none;font-size:22px;cursor:pointer;color:#999;line-height:1}
+.modal-raw{padding:12px;background:#f9f9f9;border-radius:10px;font-size:13px;line-height:1.7;white-space:pre-wrap;margin-bottom:14px;max-height:200px;overflow-y:auto}
+.modal-actions{display:flex;gap:8px;flex-wrap:wrap}
+.action-btn{padding:8px 16px;border-radius:50px;border:1.5px solid #e0e0e0;background:#fff;font-size:13px;cursor:pointer;transition:all .2s;color:#666}
+.action-btn:hover{border-color:#1a1a2e;color:#1a1a2e}
+.action-btn.danger:hover{border-color:#e53e3e;color:#e53e3e}
+.action-btn.done-btn.done{border-color:#4caf50;color:#4caf50}
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#1a1a2e;color:#fff;padding:10px 24px;border-radius:50px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:200}
+#toast.show{opacity:1}
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);background:#fff;border-top:1px solid rgba(0,0,0,.08);display:flex;z-index:50;width:100%;max-width:640px}
+.bottom-nav button{flex:1;padding:10px;background:none;border:none;font-size:11px;color:#999;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.bottom-nav button.active{color:#b85a2c}
+.bottom-nav .nav-icon{font-size:20px}
+.empty{padding:40px;text-align:center;color:#bbb;font-size:14px}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>📒 智能记事本</h1>
+  <div class="nav">
+    <button class="active" onclick="switchTab('record',this)">📝 记录</button>
+    <button onclick="switchTab('view',this)">📋 查看</button>
+    <button onclick="switchTab('graph',this)">📊 图谱</button>
+  </div>
+
+  <div id="page-record" class="page">
+    <div class="card">
+      <div class="tags">
+        <div class="tag-btn tag-idea active" onclick="setTag('idea',this)">📝 感想</div>
+        <div class="tag-btn tag-note" onclick="setTag('note',this)">📖 记事</div>
+        <div class="tag-btn tag-memo" onclick="setTag('memo',this)">📌 备忘</div>
+      </div>
+      <textarea id="noteText" placeholder="写下今天发生的事，或想记录的感想、待办..."></textarea>
+      <div class="voice-row">
+        <button id="voiceBtn" onclick="toggleVoice()">🎤 语音输入</button>
+        <span id="recStatus">点击按钮说话</span>
+      </div>
+      <button class="submit-btn" id="submitBtn" onclick="submitNote()">✨ AI 智能记录</button>
+      <div id="result"></div>
+    </div>
+    <div class="card" style="font-size:13px;color:#888;line-height:1.7">
+      💡 <strong>提示：</strong>输入/说话后点「AI 智能记录」，自动生成标题摘要。
+      密码、电话、地址等会自动标记为🔴重要。
+    </div>
+  </div>
+
+  <div id="page-view" class="page" style="display:none">
+    <div class="filter-row" id="tagFilters">
+      <div class="filter-btn active" onclick="setFilter('tag','all',this)" data-tag="all">全部</div>
+      <div class="filter-btn" onclick="setFilter('tag','idea',this)" data-tag="idea">📝 感想</div>
+      <div class="filter-btn" onclick="setFilter('tag','note',this)" data-tag="note">📖 记事</div>
+      <div class="filter-btn" onclick="setFilter('tag','memo',this)" data-tag="memo">📌 备忘</div>
+    </div>
+    <div class="filter-row">
+      <div class="filter-btn active" onclick="setFilter('time','all',this)" data-time="all">全部</div>
+      <div class="filter-btn" onclick="setFilter('time','today',this)" data-time="today">今天</div>
+      <div class="filter-btn" onclick="setFilter('time','week',this)" data-time="week">本周</div>
+      <div class="filter-btn" onclick="setFilter('time','month',this)" data-time="month">本月</div>
+      <div class="filter-btn" onclick="setFilter('time','year',this)" data-time="year">本年</div>
+      <div class="filter-btn" onclick="setFilter('time','custom',this)" data-time="custom">日期</div>
+      <div class="filter-btn" id="impFilter" onclick="toggleImp(this)">🔴重要</div>
+    </div>
+    <div class="filter-row" id="dateSearchRow" style="display:none;align-items:center;gap:6px">
+      <span style="font-size:12px;color:#999">从</span>
+      <input type="date" id="dateStart" onchange="searchByDate()" style="border:1px solid #e0e0e0;border-radius:8px;padding:5px 8px;font-size:12px;outline:none">
+      <span style="font-size:12px;color:#999">至</span>
+      <input type="date" id="dateEnd" onchange="searchByDate()" style="border:1px solid #e0e0e0;border-radius:8px;padding:5px 8px;font-size:12px;outline:none">
+    </div>
+    <div id="notesList"><div class="empty">📭 暂无记录</div></div>
+  </div>
+
+  <div id="page-graph" class="page" style="display:none">
+    <div class="stat-grid">
+      <div class="stat-card stat-total"><div class="stat-n" id="sTotal">-</div><div class="stat-label">📒 总笔记</div></div>
+      <div class="stat-card" style="border-left:4px solid #b85a2c"><div class="stat-n" id="sIdea">-</div><div class="stat-label">📝 感想</div></div>
+      <div class="stat-card" style="border-left:4px solid #2a7f7f"><div class="stat-n" id="sNote">-</div><div class="stat-label">📖 记事</div></div>
+      <div class="stat-card" style="border-left:4px solid #c84b31"><div class="stat-n" id="sMemo">-</div><div class="stat-label">📌 备忘</div></div>
+      <div class="stat-card"><div class="stat-n" id="sImp" style="color:#e53e3e">-</div><div class="stat-label">🔴 重要</div></div>
+      <div class="stat-card"><div class="stat-n" id="sDone" style="color:#4caf50">-</div><div class="stat-label">✅ 已完成</div></div>
+    </div>
+    <div id="graphNotes" style="margin-top:14px"></div>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <button class="active" onclick="switchTab('record',this)"><span class="nav-icon">📝</span>记录</button>
+  <button onclick="switchTab('view',this)"><span class="nav-icon">📋</span>查看</button>
+  <button onclick="switchTab('graph',this)"><span class="nav-icon">📊</span>图谱</button>
+</div>
+
+<div class="modal" id="noteModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <span class="modal-title" id="mTitle">-</span>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div id="mBadges" style="margin-bottom:10px"></div>
+    <div class="modal-raw" id="mRaw"></div>
+    <div class="modal-actions">
+      <button class="action-btn" id="mDoneBtn" onclick="toggleDone()">✅ 标记完成</button>
+      <button class="action-btn" onclick="changeTagInModal()">🏷️ 改标签</button>
+      <button class="action-btn danger" onclick="deleteCurrentNote()">🗑️ 删除</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// 语音检测
+// ============================================================
+var SR_OK = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+document.addEventListener('DOMContentLoaded', function() {
+    var voiceBtn = document.getElementById('voiceBtn');
+    if (voiceBtn) {
+        if (SR_OK) {
+            voiceBtn.title = '语音可用 - 点击说话';
+        } else {
+            voiceBtn.title = '当前浏览器不支持语音，请用 Chrome';
+            voiceBtn.style.opacity = '0.5';
+        }
+    }
+    var status = document.getElementById('recStatus');
+    if (status) {
+        status.textContent = SR_OK ? '点击上方 🎤 按钮说话' : '⚠️ 当前浏览器不支持语音（请用 Chrome）';
+    }
+});
+// ============================================================
+// 全局状态
+// ============================================================
+let currentUser = localStorage.getItem('nb_uid');
+if (!currentUser) {
+  currentUser = 'user_' + Math.random().toString(36).slice(2, 11);
+  localStorage.setItem('nb_uid', currentUser);
+}
+let currentTag = 'idea';
+let currentFilters = { tag: 'all', time: 'all', important: false };
+let allNotes = [];
+let currentNote = null;
+
+// ============================================================
+// 语音识别
+// ============================================================
+let isRecording = false;
+let sr = null;
+let silenceTimer = null;
+let finalTranscript = '';
+
+function toggleVoice() {
+  if (isRecording) {
+    stopVoice();
+    return;
+  }
+  if (!('SpeechRecognition' in window) && !('webkitSpeechRecognition' in window)) {
+    showToast('当前浏览器不支持语音，请用 Chrome', 'error');
+    return;
+  }
+
+  finalTranscript = '';
+  // 等旧实例完全停止
+  if (sr) {
+    try { sr.abort(); } catch(e) {}
+    sr = null;
+  }
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  sr = new SpeechRecognition();
+  sr.lang = 'zh-CN';
+  sr.continuous = true;
+  sr.interimResults = true;
+
+  sr.onstart = function() {
+    isRecording = true;
+    resetSilenceTimer();
+    const btn = document.getElementById('voiceBtn');
+    btn.className = 'recording';
+    btn.textContent = '⏹ 停止';
+    document.getElementById('recStatus').textContent = '🔴 说话中...';
+  };
+
+  sr.onresult = function(e) {
+    resetSilenceTimer();
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) {
+        finalTranscript += e.results[i][0].transcript;
+      } else {
+        interim += e.results[i][0].transcript;
+      }
+    }
+    const text = finalTranscript + interim;
+    const ta = document.getElementById('noteText');
+    ta.value = text;
+    ta.focus();
+    const status = document.getElementById('recStatus');
+    status.textContent = text ? '📝 ' + text.slice(-30) : '';
+  };
+
+  sr.onerror = function(e) {
+    clearTimeout(silenceTimer);
+    isRecording = false;
+    if (e.error === 'no-speech') {
+      // 没说话正常，继续录
+      resetSilenceTimer();
+      return;
+    }
+    // aborted = stop() 主动停，不报错
+    if (e.error === 'aborted') {
+      updateBtn();
+      return;
+    }
+    const status = document.getElementById('recStatus');
+    status.textContent = '❌ ' + e.error;
+    showToast('语音错误: ' + e.error, 'error');
+    updateBtn();
+  };
+
+  sr.onend = function() {
+    clearTimeout(silenceTimer);
+    isRecording = false;
+    updateBtn();
+    const status = document.getElementById('recStatus');
+    if (finalTranscript) {
+      status.textContent = '✅ ' + finalTranscript.slice(0, 25);
+    } else {
+      status.textContent = '点击按钮说话';
+    }
+  };
+
+  resetSilenceTimer();
+  try {
+    sr.start();
+  } catch(e) {
+    isRecording = false;
+    updateBtn();
+    showToast('语音启动失败，刷新页面重试', 'error');
+  }
+}
+
+function stopVoice() {
+  clearTimeout(silenceTimer);
+  isRecording = false;
+  updateBtn();
+  if (sr) {
+    try { sr.stop(); } catch(e) {
+      try { sr.abort(); } catch(e2) {}
+    }
+    sr = null;
+  }
+}
+
+function resetSilenceTimer() {
+  clearTimeout(silenceTimer);
+  silenceTimer = setTimeout(function() {
+    if (isRecording) {
+      showToast('60秒无说话，已停止');
+      stopVoice();
+    }
+  }, 60000);
+}
+
+function updateBtn() {
+  const btn = document.getElementById('voiceBtn');
+  if (btn) {
+    btn.className = '';
+    btn.textContent = '🎤 语音输入';
+  }
+}
+
+// ============================================================
+// 页面切换
+// ============================================================
+function switchTab(name, btn) {
+  document.querySelectorAll('.page').forEach(function(p) { p.style.display = 'none'; });
+  document.getElementById('page-' + name).style.display = 'block';
+  document.querySelectorAll('.nav button, .bottom-nav button').forEach(function(b) { b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  if (name === 'view') loadNotes();
+  if (name === 'graph') loadStats();
+}
+
+// ============================================================
+// 标签
+// ============================================================
+function setTag(tag, el) {
+  currentTag = tag;
+  document.querySelectorAll('.tag-btn').forEach(function(b) { b.classList.remove('active'); });
+  el.classList.add('active');
+}
+
+// ============================================================
+// 提交
+// ============================================================
+async function submitNote() {
+  var text = document.getElementById('noteText').value.trim();
+  if (!text) { showToast('请先输入内容', 'error'); return; }
+
+  var btn = document.getElementById('submitBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>AI 记录中...';
+
+  try {
+    var res = await fetch('/api/notes', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: currentUser, raw_text: text, tag: currentTag })
+    });
+    var data = await res.json();
+    var resultDiv = document.getElementById('result');
+    resultDiv.style.display = 'block';
+    resultDiv.className = 'success';
+    resultDiv.innerHTML = (data.ai_note || '✅ 保存成功') + '<br><strong>' + data.title + '</strong><br>' + data.summary;
+    document.getElementById('noteText').value = '';
+    finalTranscript = '';
+    stopVoice();
+    showToast('保存成功！');
+  } catch(e) {
+    showToast('保存失败：' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '✨ AI 智能记录';
+  }
+}
+
+// ============================================================
+// 查看
+// ============================================================
+async function loadNotes() {
+  var container = document.getElementById('notesList');
+  container.innerHTML = '<div class="empty">加载中...</div>';
+
+  try {
+    var params = 'user_id=' + encodeURIComponent(currentUser);
+    if (currentFilters.tag !== 'all') params += '&tag=' + encodeURIComponent(currentFilters.tag);
+    if (currentFilters.time !== 'all' && currentFilters.time !== 'custom') {
+      params += '&time_range=' + encodeURIComponent(currentFilters.time);
+    }
+    if (currentFilters.time === 'custom' && (customDateStart || customDateEnd)) {
+      if (customDateStart) params += '&date_start=' + encodeURIComponent(customDateStart);
+      if (customDateEnd) params += '&date_end=' + encodeURIComponent(customDateEnd);
+    }
+
+    var res = await fetch('/api/notes?' + params);
+    var notes = await res.json();
+
+    if (currentFilters.important) {
+      notes = notes.filter(function(n) { return n.category === 'important'; });
+    }
+
+    allNotes = notes;
+    container.innerHTML = '';
+
+    if (notes.length === 0) {
+      container.innerHTML = '<div class="empty">📭 暂无记录<br><span style="font-size:12px">去记录页添加第一条笔记吧</span></div>';
+      return;
+    }
+
+    notes.forEach(function(note) {
+      var el = document.createElement('div');
+      el.className = 'note ' + note.tag + (note.completed ? ' done' : '');
+      el.onclick = function() { openModal(note); };
+      var badges = (note.category === 'important' ? '<span class="note-imp">重要</span>' : '') +
+                   (note.completed ? '<span class="note-done">✓</span>' : '');
+      var tagNames = { idea: '📝 感想', note: '📖 记事', memo: '📌 备忘' };
+      el.innerHTML =
+        '<div class="note-head"><span class="note-title">' + escHtml(note.title) + '</span>' + badges + '</div>' +
+        '<div class="note-summary">' + escHtml(note.summary) + '</div>' +
+        '<div class="note-meta">' + note.created_at.slice(0,16) + ' · ' + (tagNames[note.tag] || note.tag) + '</div>';
+      container.appendChild(el);
+    });
+  } catch(e) {
+    container.innerHTML = '<div class="empty" style="color:#e53e3e">加载失败: ' + escHtml(e.message) + '</div>';
+  }
+}
+
+// ============================================================
+// 筛选
+// ============================================================
+function setFilter(type, value, el) {
+  currentFilters[type] = value;
+  if (type === 'tag') {
+    document.querySelectorAll('[data-tag]').forEach(function(b) { b.classList.remove('active'); });
+    el.classList.add('active');
+  }
+  if (type === 'time') {
+    document.querySelectorAll('[data-time]').forEach(function(b) { b.classList.remove('active'); });
+    el.classList.add('active');
+    // 显示/隐藏日期选择器
+    var dateRow = document.getElementById('dateSearchRow');
+    if (dateRow) dateRow.style.display = (value === 'custom') ? 'flex' : 'none';
+  }
+  loadNotes();
+}
+
+var customDateStart = null;
+var customDateEnd = null;
+
+function searchByDate() {
+  var start = document.getElementById('dateStart');
+  var end = document.getElementById('dateEnd');
+  customDateStart = start && start.value ? start.value : null;
+  customDateEnd = end && end.value ? end.value : null;
+  loadNotes();
+}
+
+function toggleImp(el) {
+  el.classList.toggle('active');
+  currentFilters.important = el.classList.contains('active');
+  loadNotes();
+}
+
+// ============================================================
+// 统计
+// ============================================================
+async function loadStats() {
+  try {
+    var res = await fetch('/api/stats?user_id=' + encodeURIComponent(currentUser));
+    var s = await res.json();
+    document.getElementById('sTotal').textContent = s.total;
+    document.getElementById('sIdea').textContent = s.idea;
+    document.getElementById('sNote').textContent = s.note;
+    document.getElementById('sMemo').textContent = s.memo;
+    document.getElementById('sImp').textContent = s.important;
+    document.getElementById('sDone').textContent = s.completed;
+
+    // 图谱页最近笔记
+    var res2 = await fetch('/api/notes?user_id=' + encodeURIComponent(currentUser));
+    var notes = await res2.json();
+    var gc = document.getElementById('graphNotes');
+    gc.innerHTML = '';
+    notes.slice(0, 20).forEach(function(note) {
+      var d = document.createElement('div');
+      d.className = 'note ' + note.tag;
+      d.onclick = function() { openModal(note); };
+      d.innerHTML = '<div class="note-head"><span class="note-title">' + escHtml(note.title) + '</span></div><div class="note-summary">' + escHtml(note.summary) + '</div>';
+      gc.appendChild(d);
+    });
+  } catch(e) {}
+}
+
+// ============================================================
+// 弹窗
+// ============================================================
+function openModal(note) {
+  currentNote = note;
+  document.getElementById('mTitle').textContent = note.title;
+  document.getElementById('mRaw').textContent = note.raw_text;
+  var badges = document.getElementById('mBadges');
+  badges.innerHTML = (note.category === 'important' ? '<span class="note-imp" style="margin-right:4px">重要</span>' : '') +
+                    (note.completed ? '<span class="note-done">✓ 已完成</span>' : '');
+  var doneBtn = document.getElementById('mDoneBtn');
+  doneBtn.textContent = note.completed ? '↩ 取消完成' : '✅ 标记完成';
+  doneBtn.className = 'action-btn' + (note.completed ? ' done' : '');
+  document.getElementById('noteModal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('noteModal').classList.remove('show');
+  currentNote = null;
+}
+
+async function toggleDone() {
+  if (!currentNote) return;
+  try {
+    await fetch('/api/notes/' + currentNote.id, {
+      method: 'PATCH',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: currentUser, completed: !currentNote.completed })
+    });
+    closeModal();
+    loadNotes();
+    showToast(currentNote.completed ? '已取消完成' : '已标记完成');
+  } catch(e) { showToast('操作失败', 'error'); }
+}
+
+async function deleteCurrentNote() {
+  if (!currentNote) return;
+  if (!confirm('确定删除这条笔记？')) return;
+  try {
+    await fetch('/api/notes/' + currentNote.id + '?user_id=' + encodeURIComponent(currentUser), { method: 'DELETE' });
+    closeModal();
+    loadNotes();
+    showToast('已删除');
+  } catch(e) { showToast('删除失败', 'error'); }
+}
+
+function changeTagInModal() {
+  if (!currentNote) return;
+  var tags = ['idea', 'note', 'memo'];
+  var names = { idea: '📝 感想', note: '📖 记事', memo: '📌 备忘' };
+  var next = tags[(tags.indexOf(currentNote.tag) + 1) % tags.length];
+  fetch('/api/notes/' + currentNote.id, {
+    method: 'PATCH',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ user_id: currentUser, tag: next })
+  }).then(function() {
+    closeModal();
+    loadNotes();
+    showToast('已更新为 ' + names[next]);
+  });
+}
+
+document.getElementById('noteModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// ============================================================
+// 工具
+// ============================================================
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg, type) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show';
+  t.style.background = (type === 'error') ? '#e53e3e' : '#1a1a2e';
+  setTimeout(function() { t.classList.remove('show'); }, 2500);
+}
+</script>
+<script src="/static/diagnose.js"></script>
+</body>
+</html>
